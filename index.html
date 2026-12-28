@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<title>現在吃什麼</title>
+<meta name="claude:search" content="即時美食推薦工具。輸入想吃的東西，列出附近正在營業、評價 3.5 以上的店家，先看 10 公里內，再看 20 公里內，並顯示地址、評論數與可否訂位。">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="現在吃什麼">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23c5281c'/%3E%3Cpath d='M12 30h40a20 20 0 0 1-40 0z' fill='%23fff'/%3E%3Cpath d='M16 30q16-22 32 0z' fill='%23ffd449'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1b0f0d);--ink:light-dark(#2a1512,#fbeeea);--soft:light-dark(#6f544f,#c9aca6);--line:light-dark(#eadbd7,#46302c);--red:light-dark(#c5281c,#a92117);--link:light-dark(#b01f14,#ff9c8f);--teal:light-dark(#00695f,#7fd9cd);--tealbg:light-dark(#d9f2ee,#0d3b36);--field:light-dark(#fff,#2a1916);--yolk:#ffd449}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
+.w{max-width:860px;margin:auto;padding-inline:max(16px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-right))}
+button,input,select{font:inherit;color:inherit}
+button{min-height:44px;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--field);padding:0 14px}
+:focus-visible{outline:3px solid var(--yolk);outline-offset:2px;box-shadow:0 0 0 2px #2a1512}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--red);color:#fff;padding:calc(18px + env(safe-area-inset-top)) 0 20px}
+.top{display:flex;align-items:center;gap:12px}
+h1{font-size:34px;line-height:1.05;font-weight:900;margin:0;flex:1}
+.top svg{width:64px;flex:none}
+header button{background:transparent;border-color:#ffffff80;color:#fff}
+#f{display:flex;gap:8px;margin-top:14px}
+#q{flex:1;height:52px;border:0;border-radius:8px;background:#fff;color:#2a1512;padding:0 14px;font-size:18px}
+#q::placeholder{color:#7d625d}
+#go{height:52px;background:var(--yolk);color:#2a1512;border:0;font-weight:900;font-size:18px;padding:0 20px}
+#chips{display:flex;gap:8px;overflow-x:auto;margin-top:12px;scrollbar-width:none}
+#chips button{flex:none}
+#loc{margin-top:10px;display:flex;align-items:center;gap:10px;justify-content:space-between}
+</style>
+<header><div class="w">
+ <div class="top"><h1>現在吃什麼</h1>
+ <svg viewBox="0 0 64 50" aria-hidden="true"><path d="M8 24Q32-10 56 24z" fill="#fff"/><path d="M15 24Q30 2 47 24z" fill="#7a3518"/><circle cx="43" cy="17" r="8" fill="#fff"/><circle cx="43" cy="17" r="4.5" fill="#ffd449"/><path d="M4 24h56q-3 24-20 24H24Q7 48 4 24z" fill="#ffd449"/><path d="M42 24h18q-3 24-20 24h-6q9-6 8-24z" fill="#e5ad20"/></svg>
+ <button id="set">設定</button></div>
+ <form id="f" role="search"><input id="q" type="search" enterkeyhint="search" aria-label="想吃什麼" placeholder="想吃什麼？例如 滷肉飯" autocomplete="off"><button id="go">找店</button></form>
+ <div id="chips"></div>
+ <div id="loc"><span id="where">位置：尚未定位</span><button id="move">換位置</button></div>
+</div></header>
+
+<style>
+#panel,#place{border-bottom:1px solid var(--line);padding:18px 0}
+#panel label,#place label{display:block;font-weight:700;margin-bottom:6px}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row input{flex:1 1 220px;height:46px;border:1px solid var(--soft);border-radius:8px;background:var(--field);padding:0 12px}
+.hint{color:var(--soft);font-size:14px;margin:8px 0 0}
+#bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:14px 0}
+#bar label{display:flex;align-items:center;gap:6px}
+#bar select{height:44px;border:1px solid var(--line);border-radius:8px;background:var(--field);padding:0 8px;font-size:16px}
+#bar input{width:22px;height:22px;accent-color:var(--red)}
+#msg{padding:14px 16px;border-radius:8px;background:var(--yolk);color:#2a1512;margin:16px 0 0;overflow-wrap:anywhere}
+</style>
+<section id="panel" hidden><div class="w">
+ <label for="key">Google Maps API 金鑰</label>
+ <div class="row"><input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="貼上金鑰"><button id="save">儲存</button><button id="clear">清除</button></div>
+ <p class="hint">金鑰只存在這台裝置的瀏覽器，只會送往 Google。請在 Google Cloud 啟用 Places API (New)，並把金鑰限制在你的網址。</p>
+</div></section>
+<section id="place" hidden><div class="w">
+ <label for="addr">從哪裡開始找</label>
+ <div class="row"><input id="addr" placeholder="地址或地標，例如 台北車站"><button id="useaddr">使用這裡</button><button id="usegps">用目前位置</button></div>
+</div></section>
+
+<style>
+h2{font-size:22px;font-weight:900;line-height:1.2;margin:22px 0 2px}
+.sub{color:var(--soft);margin:0 0 6px;font-size:15px}
+ul{list-style:none;margin:0;padding:0}
+li{display:grid;grid-template-columns:76px minmax(0,1fr);gap:14px;padding:18px 0;border-top:1px solid var(--line)}
+.score{height:76px;border-radius:8px;display:grid;place-content:center;text-align:center;border:2px solid var(--line);line-height:1.1}
+.score b{font-size:28px;font-weight:900}.score small{font-size:13px}
+.hi{background:var(--yolk);border-color:var(--yolk);color:#2a1512}
+h3{font-size:19px;line-height:1.3;margin:0;font-weight:900;overflow-wrap:anywhere}
+li p{margin:3px 0 0}.meta{color:var(--soft);font-size:15px}.soon{color:var(--link);font-weight:700}
+.book{display:inline-block;background:var(--tealbg);color:var(--teal);font-weight:700;border-radius:6px;padding:1px 9px;font-size:15px;margin-top:6px}
+.acts{display:flex;flex-wrap:wrap;gap:0 20px;margin-top:4px}
+.acts a{color:var(--link);font-weight:700;min-height:44px;display:inline-flex;align-items:center;text-underline-offset:4px}
+#more{width:100%;margin:12px 0;font-weight:700}
+.none{padding:18px 0;border-top:1px solid var(--line);margin:0}
+footer{color:var(--soft);font-size:14px;padding:20px 0 calc(32px + env(safe-area-inset-bottom))}
+</style>
+<main class="w">
+ <p id="msg" role="status" aria-live="polite" hidden></p>
+ <div id="bar">
+  <label>評論數 <select id="min"><option value="0">不限</option><option value="100" selected>100 則以上</option><option value="500">500 則以上</option><option value="1000">1,000 則以上</option></select></label>
+  <label><input id="only" type="checkbox"> 只看可訂位</label>
+  <button id="again">重新整理</button>
+ </div>
+ <section id="near"></section>
+ <section id="far"></section>
+</main>
+<footer class="w">「可訂位」表示店家接受訂位，不代表現在還有空位。營業時間以店家在 Google 上登記的為準。<br><span id="src" translate="no"></span></footer>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch{}}};
+const NEAR=10,FAR=20,MIN_STAR=3.5,TOP_STAR=4;
+const FIELDS=['id','displayName','formattedAddress','location','rating','userRatingCount','currentOpeningHours','reservable','nationalPhoneNumber','websiteUri','googleMapsUri','types'].map(x=>'places.'+x).join()+',nextPageToken';
+const FOOD=/restaurant|food|cafe|coffee|bakery|meal_|dessert|tea_house|ice_cream|juice|deli|diner|confectionery|(^|_)(bar|pub)$/;
+
+let key=store.get('eat.key')||'',pos=null,pool=new Map(),term='',farState='idle',nearState='idle',demo=true,run=0,at=null;
+try{pos=JSON.parse(store.get('eat.pos'))}catch{}
+
+/* 虛構的示範店家，只在尚未設定金鑰時顯示 */
+const inMin=m=>new Date(Date.now()+m*6e4).toISOString();
+const DEMO=[['示範 阿土伯滷肉飯',4.4,6820,1.2,'示範市中正區範例路一段 12 號',0,380],['示範 巷口魯肉飯',4.1,3150,3.6,'示範市大同區樣本街 45 號',0,150],['示範 稻香台菜館',4.3,1980,5.1,'示範市中山區範例北路 88 號 2 樓',1,240],['示範 老灶腳小吃',3.8,4210,2.4,'示範市萬華區樣本路 7 號',0,25],['示範 港邊滷肉飯',4.5,5400,13.7,'示範市淡水區範例街 3 號',0,200],['示範 山城家常菜',4.0,860,17.9,'示範市新店區樣本路 120 號',1,170]]
+ .map((d,i)=>({id:'d'+i,name:d[0],star:d[1],n:d[2],km:d[3],addr:d[4],book:!!d[5],close:inMin(d[6])}));
+
+const say=t=>{$('msg').hidden=!t;$('msg').textContent=t||''};
+const where=()=>{$('where').textContent='位置：'+(pos?pos.name:'尚未定位')};
+
+function dist(a,b){const r=Math.PI/180,x=Math.sin((b.latitude-a.lat)*r/2),y=Math.sin((b.longitude-a.lng)*r/2);
+ return 12742*Math.asin(Math.sqrt(x*x+Math.cos(a.lat*r)*Math.cos(b.latitude*r)*y*y))}
+
+async function api(body,mask){
+ let r;
+ try{r=await fetch('https://places.googleapis.com/v1/places:searchText',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':key,'X-Goog-FieldMask':mask},body:JSON.stringify({languageCode:'zh-TW',regionCode:'TW',...body})})}
+ catch{throw Error('連不到 Google。請確認網路；如果是在 Claude 的預覽畫面中，需先把檔案放上自己的網址才能連線。')}
+ const j=await r.json().catch(()=>({}));
+ if(!r.ok){const m=j.error?.message||'';
+  throw Error(r.status===429?'Google 查詢額度已用完，請稍後再試或到 Google Cloud 檢查配額。':
+   /API key not valid|API_KEY_INVALID/i.test(m)?'金鑰無效，請到「設定」重新貼上。':
+   r.status===403?'Google 拒絕這把金鑰。請檢查：已啟用 Places API (New)、已綁定帳單、網址限制包含目前網站。（'+m+'）':'Google 回報錯誤 '+r.status+'：'+m)}
+ return j}
+
+/* 以目前位置為中心，單位公里的矩形：西、南、東、北 */
+function rect(w,s,e,n){const a=1/111.32,o=a/Math.cos(pos.lat*Math.PI/180);
+ return{rectangle:{low:{latitude:pos.lat+s*a,longitude:pos.lng+w*o},high:{latitude:pos.lat+n*a,longitude:pos.lng+e*o}}}}
+
+function add(list){for(const p of list||[]){
+ if(!p.location||!(p.rating>=MIN_STAR)||p.currentOpeningHours?.openNow!==true)continue;
+ if(!(p.types||[]).some(t=>FOOD.test(t)))continue;
+ pool.set(p.id,{id:p.id,name:p.displayName?.text||'',star:p.rating,n:p.userRatingCount||0,km:dist(pos,p.location),addr:p.formattedAddress||'',book:p.reservable===true,close:p.currentOpeningHours.nextCloseTime||null,tel:p.nationalPhoneNumber,web:p.websiteUri,map:p.googleMapsUri})}}
+
+async function pages(area,max,me){let token,i=0;
+ const body={textQuery:term,openNow:true,minRating:MIN_STAR,pageSize:20,locationRestriction:area};
+ do{const j=await api(token?{...body,pageToken:token}:body,FIELDS);
+  if(me!==run)return;
+  add(j.places);draw();token=j.nextPageToken}while(token&&++i<max)}
+
+function gps(){return new Promise((ok,no)=>{
+ if(!navigator.geolocation)return no(Error('這個瀏覽器無法定位，請按「換位置」輸入地址。'));
+ navigator.geolocation.getCurrentPosition(p=>{setPos({lat:p.coords.latitude,lng:p.coords.longitude,name:'目前位置',gps:true});ok()},
+  e=>no(Error(e.code===1?'沒有定位權限。請允許定位，或按「換位置」輸入地址。':'定位失敗，請再試一次，或按「換位置」輸入地址。')),{enableHighAccuracy:true,timeout:12000,maximumAge:60000})})}
+function setPos(p){pos=p;store.set('eat.pos',p.gps?null:JSON.stringify(p));where()}
+
+const clean=s=>s.trim().replace(/^(我們?)?(現在|今天|等等)?(好)?(想要|想|要)(吃|喝|找)?|^(幫我)?找|^吃(?!到飽)/,'').replace(/[，。！!？?]+$/,'').trim();
+
+async function search(){
+ const t=clean($('q').value)||$('q').value.trim();
+ if(!t){$('q').focus();return}
+ if(!key){$('panel').hidden=false;say('先貼上 Google Maps API 金鑰，才能查真實店家。下方目前是示範資料。');$('key').focus();return}
+ const me=++run;term=t;demo=false;pool=new Map();nearState='load';farState='idle';at=null;say('');draw();
+ $('q').blur();
+ try{if(!pos||pos.gps)await gps();
+  if(me!==run)return;
+  await pages(rect(-NEAR,-NEAR,NEAR,NEAR),3,me);
+  if(me!==run)return;
+  nearState='done';at=new Date();remember(t);draw();
+  if(rows(0,NEAR).length<5)far();
+ }catch(e){if(me===run){nearState=pool.size?'done':'fail';say(e.message);draw()}}}
+
+async function far(){
+ if(demo||farState==='load')return;
+ const me=run;farState='load';draw();
+ const N=NEAR,F=FAR,r=await Promise.allSettled([rect(-F,N,F,F),rect(-F,-F,F,-N),rect(-F,-N,-N,N),rect(N,-N,F,N)].map(a=>pages(a,1,me)));
+ if(me!==run)return;
+ const bad=r.filter(x=>x.status==='rejected');
+ farState=bad.length===4?'idle':'done';
+ if(bad.length)say((bad.length<4?'部分區域沒有查到，名單可能不完整。':'')+bad[0].reason.message);
+ draw()}
+
+/* 4.0 以上先排，同組依評論數由多到少 */
+function rows(a,b){const min=+$('min').value,only=$('only').checked,now=Date.now();
+ return(demo?DEMO:[...pool.values()]).filter(p=>p.km>a&&p.km<=b&&p.n>=min&&(!only||p.book)&&(!p.close||Date.parse(p.close)>now))
+ .sort((x,y)=>(y.star>=TOP_STAR)-(x.star>=TOP_STAR)||y.n-x.n||y.star-x.star)}
+
+const https=u=>/^https?:\/\//.test(u||'')?u:'';
+function closing(p){if(!p.close)return'營業中';
+ const d=new Date(p.close),m=Math.round((d-Date.now())/6e4),t=d.toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',hour12:false});
+ if(m>1440)return'營業中';
+ return m<=45?`<span class="soon">${m} 分鐘後打烊（${t}）</span>`:`營業中，到 ${t}`}
+function card(p){
+ const nav='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(p.name+' '+p.addr)+'&destination_place_id='+encodeURIComponent(p.id);
+ return`<li><div class="score ${p.star>=TOP_STAR?'hi':''}"><b>${p.star.toFixed(1)}</b><small>星</small></div><div><h3>${esc(p.name)}</h3>
+ <p class="meta">${p.n.toLocaleString()} 則評論，直線 ${p.km.toFixed(1)} 公里</p><p class="meta">${closing(p)}</p><p>${esc(p.addr)}</p>${p.book?'<span class="book">可訂位</span>':''}
+ ${demo?'':`<div class="acts"><a href="${esc(nav)}" target="_blank" rel="noopener">導航</a>${https(p.map)?`<a href="${esc(p.map)}" target="_blank" rel="noopener">看評論</a>`:''}${p.tel?`<a href="tel:${esc(p.tel.replace(/[^\d+]/g,''))}">${p.book?'訂位 ':''}${esc(p.tel)}</a>`:''}${p.book&&https(p.web)?`<a href="${esc(p.web)}" target="_blank" rel="noopener">店家網站</a>`:''}</div>`}</div></li>`}
+
+function draw(){
+ const n=rows(0,NEAR),f=rows(NEAR,FAR),filtered=+$('min').value>0||$('only').checked;
+ const none=`<p class="none">沒有符合條件的店家。${filtered?'可以把評論數改成「不限」，或取消「只看可訂位」。':'換個關鍵字試試。'}</p>`;
+ $('near').innerHTML=nearState==='fail'?'':`<h2>10 公里內</h2><p class="sub">${demo?'示範資料，店家皆為虛構。設定金鑰後會換成真實店家':nearState==='load'?'正在找「'+esc(term)+'」…':'「'+esc(term)+'」營業中 '+n.length+' 家'+(at?'，'+at.toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',hour12:false})+' 查詢':'')}</p>`
+  +(n.length?`<ul>${n.map(card).join('')}</ul>`:nearState==='load'?'':none);
+ $('far').innerHTML=!demo&&nearState!=='done'?'':`<h2>10 到 20 公里</h2>`+(demo||farState==='done'?(f.length?`<ul>${f.map(card).join('')}</ul>`:none):`<button id="more" ${farState==='load'?'disabled':''}>${farState==='load'?'正在找更遠的店…':'顯示 20 公里內的店'}</button>`);
+ $('src').textContent=demo?'':'店家資料來源：Google Maps'}
+
+function remember(t){const a=[t,...recent().filter(x=>x!==t)].slice(0,8);store.set('eat.recent',JSON.stringify(a));chips()}
+function recent(){try{return JSON.parse(store.get('eat.recent'))||[]}catch{return[]}}
+function chips(){$('chips').innerHTML=[...new Set([...recent(),'滷肉飯','牛肉麵','火鍋','壽司','早午餐','咖啡'])].slice(0,9).map(t=>`<button type="button">${esc(t)}</button>`).join('')}
+
+$('f').addEventListener('submit',e=>{e.preventDefault();search()});
+$('chips').addEventListener('click',e=>{if(e.target.tagName==='BUTTON'){$('q').value=e.target.textContent;search()}});
+$('again').addEventListener('click',search);
+$('far').addEventListener('click',e=>{if(e.target.id==='more')far()});
+for(const i of['min','only'])$(i).addEventListener('change',draw);
+$('set').addEventListener('click',()=>{$('panel').hidden=!$('panel').hidden;$('key').value=key});
+$('move').addEventListener('click',()=>{$('place').hidden=!$('place').hidden});
+$('save').addEventListener('click',()=>{key=$('key').value.trim();store.set('eat.key',key||null);if(key){$('panel').hidden=true;say('');if($('q').value.trim())search();else say('金鑰已儲存，輸入想吃的東西就能開始找。')}});
+$('clear').addEventListener('click',()=>{key='';$('key').value='';store.set('eat.key',null);say('已從這台裝置清除金鑰。')});
+$('usegps').addEventListener('click',async()=>{try{await gps();$('place').hidden=true;if(!demo)search()}catch(e){say(e.message)}});
+$('useaddr').addEventListener('click',async()=>{const a=$('addr').value.trim();if(!a)return;
+ if(!key){$('panel').hidden=false;say('需要先設定金鑰才能查地址。');return}
+ try{const j=await api({textQuery:a,pageSize:1},'places.location,places.displayName'),p=j.places?.[0];
+  if(!p)return say('找不到這個地點，請輸入更完整的地址。');
+  setPos({lat:p.location.latitude,lng:p.location.longitude,name:p.displayName?.text||a});$('place').hidden=true;say('');if($('q').value.trim())search()}catch(e){say(e.message)}});
+setInterval(()=>{if(nearState!=='load'&&!document.hidden)draw()},60000);
+
+$('q').value='滷肉飯';where();chips();draw();
+if(!key)$('panel').hidden=true;
+}
+</script>
+</body>
+</html>
