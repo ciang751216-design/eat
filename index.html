@@ -63,6 +63,10 @@ header button{background:transparent;border-color:#ffffff80;color:#fff}
 <section id="panel" hidden><div class="w">
  <label for="key">Google Maps API 金鑰</label>
  <div class="row"><input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="貼上金鑰"><button id="save">儲存</button><button id="clear">清除</button></div>
+ <label for="cap" style="margin-top:16px">這台裝置每月查詢上限</label>
+ <div class="row"><input id="cap" type="number" inputmode="numeric" min="0" max="1000" step="10"><button id="savecap">儲存上限</button></div>
+ <p id="used" style="margin:8px 0 0;font-weight:700"></p>
+ <p class="hint">Google 每月前 1,000 次免費，由所有使用同一個帳單帳戶的人共用。這裡只計算這台裝置，多人共用請把上限分攤。</p>
  <p class="hint">金鑰只存在這台裝置的瀏覽器，只會送往 Google。請在 Google Cloud 啟用 Places API (New)，並把金鑰限制在你的網址。</p>
 </div></section>
 <section id="place" hidden><div class="w">
@@ -130,7 +134,17 @@ const where=()=>{$('where').textContent='位置：'+(pos?pos.name:'尚未定位'
 function dist(a,b){const r=Math.PI/180,x=Math.sin((b.latitude-a.lat)*r/2),y=Math.sin((b.longitude-a.lng)*r/2);
  return 12742*Math.asin(Math.sqrt(x*x+Math.cos(a.lat*r)*Math.cos(b.latitude*r)*y*y))}
 
+/* 每月用量：只算會用到 1,000 次免費額度的店家查詢；Google 以美國太平洋時間換月 */
+const monthNow=()=>new Date().toLocaleDateString('en-CA',{timeZone:'America/Los_Angeles'}).slice(0,7);
+let memo={m:'',n:0};
+function usage(){let u=memo;try{const x=JSON.parse(store.get('eat.used'));if(x&&(x.m!==u.m||x.n>u.n))u=x}catch{}return u.m===monthNow()?u:{m:monthNow(),n:0}}
+function cap(){const v=store.get('eat.cap');return v==null||!Number.isFinite(+v)?900:+v}
+function showUsed(){const n=usage().n,c=cap();$('used').textContent=`本月已用 ${n} 次，上限 ${c} 次，還可用 ${Math.max(0,c-n)} 次`}
+function spend(){const u=usage();if(u.n>=cap())throw Error(`這台裝置本月已用 ${u.n} 次，達到上限，已停止查詢以免超過免費額度。下個月會自動恢復，也可以到「設定」調整。`);
+ memo={m:u.m,n:u.n+1};store.set('eat.used',JSON.stringify(memo));showUsed()}
+
 async function api(body,mask,method='searchText'){
+ if(mask===FIELDS)spend();
  let r;
  try{r=await fetch('https://places.googleapis.com/v1/places:'+method,{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':key,'X-Goog-FieldMask':mask},body:JSON.stringify({languageCode:'zh-TW',regionCode:'TW',...body})})}
  catch{throw Error('連不到 Google。請確認網路；如果是在 Claude 的預覽畫面中，需先把檔案放上自己的網址才能連線。')}
@@ -175,6 +189,7 @@ async function search(){
   await pages(rect(-NEAR,-NEAR,NEAR,NEAR),3,me);
   if(me!==run)return;
   nearState='done';at=new Date();remember(t);draw();
+  {const n=usage().n,c=cap();if(n>=c*.8)say(`提醒：這台裝置本月已用 ${n} 次，上限 ${c} 次。`)}
   if(rows(0,NEAR).length<5)far();
  }catch(e){if(me===run){nearState=pool.size?'done':'fail';say(e.message);draw()}}}
 
@@ -309,7 +324,8 @@ $('again').addEventListener('click',search);
 $('far').addEventListener('click',e=>{if(e.target.id==='more')far()});
 for(const i of['near','far'])$(i).addEventListener('click',e=>{const b=e.target.closest('.pk');if(b)toggleLots(b.dataset.id)});
 for(const i of['min','only'])$(i).addEventListener('change',draw);
-$('set').addEventListener('click',()=>{$('panel').hidden=!$('panel').hidden;$('key').value=key});
+$('set').addEventListener('click',()=>{$('panel').hidden=!$('panel').hidden;$('key').value=key;$('cap').value=cap();showUsed()});
+$('savecap').addEventListener('click',()=>{const v=Math.round(+$('cap').value);if($('cap').value===''||!(v>=0&&v<=1000))return say('上限請填 0 到 1000。');store.set('eat.cap',String(v));showUsed();say('已把這台裝置的每月上限設為 '+v+' 次。')});
 $('move').addEventListener('click',()=>{$('place').hidden=!$('place').hidden});
 $('save').addEventListener('click',()=>{key=$('key').value.trim();const kept=store.set('eat.key',key||null);if(key){if(demo){demo=false;draw()}$('panel').hidden=true;say(kept?'':'這個瀏覽器不能保存金鑰，關掉後要重新輸入。請關閉私密瀏覽，或改從主畫面圖示開啟。');if(!kept)return;if($('q').value.trim())search();else say('金鑰已儲存，輸入想吃的東西就能開始找。')}});
 $('clear').addEventListener('click',()=>{key='';$('key').value='';store.set('eat.key',null);if(nearState==='idle'){demo=true;draw()}say('已從這台裝置清除金鑰。')});
