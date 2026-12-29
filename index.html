@@ -83,6 +83,12 @@ li p{margin:3px 0 0}.meta{color:var(--soft);font-size:15px}.soon{color:var(--lin
 .book{display:inline-block;background:var(--tealbg);color:var(--teal);font-weight:700;border-radius:6px;padding:1px 9px;font-size:15px;margin-top:6px}
 .acts{display:flex;flex-wrap:wrap;gap:0 20px;margin-top:4px}
 .acts a{color:var(--link);font-weight:700;min-height:44px;display:inline-flex;align-items:center;text-underline-offset:4px}
+button.pk{border:0;background:none;padding:0;color:var(--link);font-weight:700;text-decoration:underline;text-underline-offset:4px}
+.lots{grid-column:1/-1;background:var(--field);border:1px solid var(--line);border-radius:8px;padding:4px 14px 10px}
+.lots h4{margin:12px 0 2px;font-size:16px}.lots .lot{border-top:1px solid var(--line);padding:10px 0}
+.lot .n{display:flex;gap:12px;justify-content:space-between;align-items:baseline;font-weight:700}.lot .n span{flex:none}
+.lot .fee{font-weight:700}.lots details{font-size:14px;color:var(--soft)}.lots summary{min-height:36px;display:flex;align-items:center;cursor:pointer;text-decoration:underline}
+.lot a{color:var(--link);font-weight:700;display:inline-flex;min-height:40px;align-items:center;text-underline-offset:4px}.full{color:var(--link)}
 #more{width:100%;margin:12px 0;font-weight:700}
 .none{padding:18px 0;border-top:1px solid var(--line);margin:0}
 footer{color:var(--soft);font-size:14px;padding:20px 0 calc(32px + env(safe-area-inset-bottom))}
@@ -103,12 +109,12 @@ footer{color:var(--soft);font-size:14px;padding:20px 0 calc(32px + env(safe-area
 {
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch{}}};
+const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v);return localStorage.getItem(k)===(v??null)}catch{return false}}};
 const NEAR=10,FAR=20,MIN_STAR=3.5,TOP_STAR=4;
-const FIELDS=['id','displayName','formattedAddress','location','rating','userRatingCount','currentOpeningHours','reservable','nationalPhoneNumber','websiteUri','googleMapsUri','types'].map(x=>'places.'+x).join()+',nextPageToken';
+const FIELDS=['id','displayName','formattedAddress','location','rating','userRatingCount','currentOpeningHours','reservable','nationalPhoneNumber','websiteUri','types'].map(x=>'places.'+x).join()+',nextPageToken';
 const FOOD=/restaurant|food|cafe|coffee|bakery|meal_|dessert|tea_house|ice_cream|juice|deli|diner|confectionery|(^|_)(bar|pub)$/;
 
-let key=store.get('eat.key')||'',pos=null,pool=new Map(),term='',farState='idle',nearState='idle',demo=true,run=0,at=null;
+let key=store.get('eat.key')||'',pos=null,pool=new Map(),term='',farState='idle',nearState='idle',demo=!key,run=0,at=null;
 try{pos=JSON.parse(store.get('eat.pos'))}catch{}
 
 /* 虛構的示範店家，只在尚未設定金鑰時顯示 */
@@ -122,9 +128,9 @@ const where=()=>{$('where').textContent='位置：'+(pos?pos.name:'尚未定位'
 function dist(a,b){const r=Math.PI/180,x=Math.sin((b.latitude-a.lat)*r/2),y=Math.sin((b.longitude-a.lng)*r/2);
  return 12742*Math.asin(Math.sqrt(x*x+Math.cos(a.lat*r)*Math.cos(b.latitude*r)*y*y))}
 
-async function api(body,mask){
+async function api(body,mask,method='searchText'){
  let r;
- try{r=await fetch('https://places.googleapis.com/v1/places:searchText',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':key,'X-Goog-FieldMask':mask},body:JSON.stringify({languageCode:'zh-TW',regionCode:'TW',...body})})}
+ try{r=await fetch('https://places.googleapis.com/v1/places:'+method,{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':key,'X-Goog-FieldMask':mask},body:JSON.stringify({languageCode:'zh-TW',regionCode:'TW',...body})})}
  catch{throw Error('連不到 Google。請確認網路；如果是在 Claude 的預覽畫面中，需先把檔案放上自己的網址才能連線。')}
  const j=await r.json().catch(()=>({}));
  if(!r.ok){const m=j.error?.message||'';
@@ -140,7 +146,7 @@ function rect(w,s,e,n){const a=1/111.32,o=a/Math.cos(pos.lat*Math.PI/180);
 function add(list){for(const p of list||[]){
  if(!p.location||!(p.rating>=MIN_STAR)||p.currentOpeningHours?.openNow!==true)continue;
  if(!(p.types||[]).some(t=>FOOD.test(t)))continue;
- pool.set(p.id,{id:p.id,name:p.displayName?.text||'',star:p.rating,n:p.userRatingCount||0,km:dist(pos,p.location),addr:p.formattedAddress||'',book:p.reservable===true,close:p.currentOpeningHours.nextCloseTime||null,tel:p.nationalPhoneNumber,web:p.websiteUri,map:p.googleMapsUri})}}
+ pool.set(p.id,{id:p.id,name:p.displayName?.text||'',star:p.rating,n:p.userRatingCount||0,km:dist(pos,p.location),lat:p.location.latitude,lng:p.location.longitude,addr:p.formattedAddress||'',book:p.reservable===true,close:p.currentOpeningHours.nextCloseTime||null,tel:p.nationalPhoneNumber,web:p.websiteUri})}}
 
 async function pages(area,max,me){let token,i=0;
  const body={textQuery:term,openNow:true,minRating:MIN_STAR,pageSize:20,locationRestriction:area};
@@ -160,7 +166,7 @@ async function search(){
  const t=clean($('q').value)||$('q').value.trim();
  if(!t){$('q').focus();return}
  if(!key){$('panel').hidden=false;say('先貼上 Google Maps API 金鑰，才能查真實店家。下方目前是示範資料。');$('key').focus();return}
- const me=++run;term=t;demo=false;pool=new Map();nearState='load';farState='idle';at=null;say('');draw();
+ const me=++run;term=t;demo=false;pool=new Map();lots.clear();nearState='load';farState='idle';at=null;say('');draw();
  $('q').blur();
  try{if(!pos||pos.gps)await gps();
   if(me!==run)return;
@@ -180,6 +186,90 @@ async function far(){
  if(bad.length)say((bad.length<4?'部分區域沒有查到，名單可能不完整。':'')+bad[0].reason.message);
  draw()}
 
+/* ---- 附近的停車場 ----
+   臺北市：停車管理工程處開放資料（車位數、費率、即時空位、公有或民營）。其他地區：Google 地圖。 */
+const GOV='https://tcgbusfs.blob.core.windows.net/blobtcmsv/',lots=new Map(),R1=.5,R2=1,BIG=100;
+const SCHOOL=/國小|國中|高中|高工|高商|小學|中學|大學|學院|學校|校區|公園|體育場|運動中心/,BRAND=/times|嘟嘟房|台灣聯通|臺灣聯通|俥亭|城市車旅|歐特儀|詠勝|應安|車麗屋|日月亭|正好停|站停車場/i;
+let gov=null,free=null,freeAt=0;
+
+function wgs(x,y){ /* TWD97 二度分帶轉經緯度 */
+ const a=6378137,f=1/298.257222101,k=.9999,e=2*f-f*f,q=e/(1-e),m=y/k/(a*(1-e/4-3*e*e/64-5*e**3/256)),z=(1-Math.sqrt(1-e))/(1+Math.sqrt(1-e));
+ const u=m+(1.5*z-27*z**3/32)*Math.sin(2*m)+(21*z*z/16-55*z**4/32)*Math.sin(4*m)+151*z**3/96*Math.sin(6*m);
+ const n=a/Math.sqrt(1-e*Math.sin(u)**2),t=Math.tan(u)**2,c=q*Math.cos(u)**2,ro=a*(1-e)/(1-e*Math.sin(u)**2)**1.5,d=(x-250000)/(n*k);
+ return{lat:(u-n*Math.tan(u)/ro*(d*d/2-(5+3*t+10*c-4*c*c-9*q)*d**4/24))*180/Math.PI,lng:121+(d-(1+2*t+c)*d**3/6)/Math.cos(u)*180/Math.PI}}
+
+/* 從官方費率文字估算小型車現在的每小時價格；同時符合多個價格時取較高的 */
+const WEEK='日一二三四五六';
+function fee(text,now=new Date()){
+ const s=text.split('月租')[0].replace(/[（(]?含?大型重型?機車?[)）]?/g,'').replace(/(機車|大型車|大客車|大貨車)[^；;。]*?(?=小型車|[；;。]|$)/g,'');
+ const re=/(?:週|周|星期)([日一二三四五六])\s*[至到~～-]\s*(?:週|周|星期)?([日一二三四五六])|(?:週|周|星期)([日一二三四五六])|(平日)|(假日|週末|周末)|每小時\s*(\d+)\s*元|(\d+)\s*元\s*[\/／每]\s*(半小時|30分|小時|時|次)|計次\s*[:：]?\s*(\d+)\s*元|(\d+)\s*元(?=\s*[（(]\s*\d)/g;
+ const mins=now.getHours()*60+now.getMinutes(),today=now.getDay();let days=null,fresh=true,hour=[],once=[],m;
+ const put=l=>{days=new Set([...(fresh||!days?[]:days),...l]);fresh=false};
+ while(m=re.exec(s)){
+  if(m[1]){const l=[];for(let i=WEEK.indexOf(m[1]),e=WEEK.indexOf(m[2]),g=0;g<7;g++){l.push(i);if(i===e)break;i=(i+1)%7}put(l)}
+  else if(m[3])put([WEEK.indexOf(m[3])]);else if(m[4])put([1,2,3,4,5]);else if(m[5])put([0,6]);
+  else{fresh=true;const v=+(m[6]||m[7]||m[9]||m[10]),w=/^\s*[（(]\s*(\d{1,2})(?::?(\d{2}))?時?\s*[-~～至]\s*(\d{1,2})(?::?(\d{2}))?時?\s*[)）]/.exec(s.slice(re.lastIndex));
+   let ok=!days||days.has(today);
+   if(w){const a=w[1]*60+ +(w[2]||0),b=w[3]*60+ +(w[4]||0);ok=ok&&(a<b?mins>=a&&mins<b:a===b||mins>=a||mins<b)}
+   const list=m[8]==='次'||m[9]||m[10]&&/計次/.test(s)&&!/計時/.test(s)?once:hour;list.push([/半|30/.test(m[8]||'')?v*2:v,ok])}}
+ const pick=l=>{const y=l.filter(x=>x[1]);return y.length?{v:Math.max(...y.map(x=>x[0])),now:true}:l.length?{v:Math.max(...l.map(x=>x[0])),now:false}:null};
+ const h=pick(hour);if(h)return{sort:h.v,text:(h.now?'目前約 ':'約 ')+h.v+' 元/時'};
+ const o=pick(once);if(o)return{sort:o.v/2,text:'每次約 '+o.v+' 元'};
+ const z=/計[時次].*?(\d+)\s*元/.exec(s);if(z)return{sort:+z[1],text:'約 '+z[1]+(/計時/.test(s)?' 元/時':' 元/次')};
+ return{sort:999,text:/免費/.test(s)?'可能免費，請看說明':'費率請看說明'}}
+/* 只收月租、季租，或限團體使用的，不能臨時停車 */
+const noCasual=t=>/限團體/.test(t)||/月租|月票|季|年票/.test(t)&&!/計時|計次|免費|元\s*\/\s*(時|小時|次|半小時)/.test(t);
+
+async function xml(f){const c=new AbortController(),t=setTimeout(()=>c.abort(),25000);
+ try{const r=await fetch(GOV+f,{signal:c.signal,cache:'no-cache'});if(!r.ok)throw 0;return new DOMParser().parseFromString(await r.text(),'text/xml')}finally{clearTimeout(t)}}
+const tx=(e,k)=>e.getElementsByTagName(k)[0]?.textContent.trim()||'';
+async function loadGov(){
+ if(!gov){try{const c=JSON.parse(store.get('eat.lots'));if(c&&Date.now()-c.t<7*864e5)gov=c.d}catch{}}
+ if(!gov){const d=[...(await xml('TCMSV_alldesc.xml')).getElementsByTagName('PARK')].map(e=>{
+   const la=+tx(e,'Xcod'),ln=+tx(e,'Ycod'),x=+tx(e,'TW97X'),y=+tx(e,'TW97Y'),en=la>24&&la<26&&ln>121&&ln<123?{lat:la,lng:ln}:null,tw=x>2e5&&y>2e6?wgs(x,y):null;
+   if(!en&&!tw||en&&tw&&dist(en,{latitude:tw.lat,longitude:tw.lng})>.5)return null; /* 兩個座標互相矛盾就不列 */
+   const p=en||tw;return{id:tx(e,'ID'),name:tx(e,'NAME'),own:tx(e,'TYPE2'),cars:+tx(e,'TOTALCAR')||0,pay:tx(e,'PAYEX'),hours:tx(e,'SERVICETIME'),addr:tx(e,'AREA')+tx(e,'ADDRESS'),lat:+p.lat.toFixed(6),lng:+p.lng.toFixed(6)}}).filter(p=>p&&p.cars>0&&!noCasual(p.pay));
+  if(!d.length)throw 0;gov=d;store.set('eat.lots',JSON.stringify({t:Date.now(),d}))}
+ if(Date.now()-freeAt>12e4)try{const j=await xml('TCMSV_allavailable.xml'),u=/(\w{3}) +(\d+) ([\d:]+) \w+ (\d{4})/.exec(tx(j,'UPDATETIME')),old=u?Date.now()-Date.parse(`${u[2]} ${u[1]} ${u[4]} ${u[3]} +0800`):1e9;
+  /* 超過 20 分鐘沒更新的空位不顯示 */
+  free=old<12e5?new Map([...j.getElementsByTagName('PARK')].map(e=>[tx(e,'ID'),+tx(e,'AVAILABLECAR')])):null;freeAt=Date.now()}catch{free=null}}
+
+const isPublic=l=>l.own?!/民營/.test(l.own)||SCHOOL.test(l.name)&&!BRAND.test(l.name):!BRAND.test(l.name)&&(SCHOOL.test(l.name)||/公有|公共|公立|市立|市政府|區公所/.test(l.name));
+/* 有位的先列，再來是 100 格以上，再比價格、距離 */
+const lotSort=(a,b)=>(a.left===0)-(b.left===0)||(b.cars>=BIG)-(a.cars>=BIG)||a.fee.sort-b.fee.sort||a.km-b.km;
+function groupLots(all){all.sort(lotSort);const near=all.filter(l=>l.km<=R1),pub=near.filter(isPublic),g=[['500 公尺內：公有、學校、公園',pub.slice(0,5)]];
+ if(pub.length<2)g.push(['500 公尺到 1 公里：公有、學校、公園',all.filter(l=>l.km>R1&&isPublic(l)).slice(0,3)]);
+ g.push(['500 公尺內：私人停車場',near.filter(l=>!isPublic(l)).slice(0,3)]);return g.filter(x=>x[1].length)}
+
+async function findLots(p){
+ const at={lat:p.lat,lng:p.lng};
+ if(/[臺台]北市/.test(p.addr)){
+  let ok=false;try{await loadGov();ok=true}catch{}
+  if(ok){const all=gov.map(l=>({...l,km:dist(at,{latitude:l.lat,longitude:l.lng})})).filter(l=>l.km<=R2).map(l=>{const n=free?.get(l.id);return{...l,left:n>=0?n:null,fee:fee(l.pay)}});
+   if(all.length)return{src:'臺北市停車管理工程處'+(free?'，空位為即時資料':'，目前沒有即時空位'),groups:groupLots(all)}}}
+ const j=await api({includedTypes:['parking'],maxResultCount:20,rankPreference:'DISTANCE',locationRestriction:{circle:{center:{latitude:p.lat,longitude:p.lng},radius:R2*1000}}},'places.id,places.displayName,places.formattedAddress,places.location','searchNearby');
+ const all=(j.places||[]).map(x=>({gid:x.id,name:x.displayName?.text||'停車場',addr:x.formattedAddress||'',lat:x.location.latitude,lng:x.location.longitude,km:dist(at,x.location),cars:0,left:null,fee:{sort:0,text:''}})).filter(l=>!/機車/.test(l.name));
+ return{src:'Google Maps。這裡沒有車位數和費率資料，請以現場公告為準',groups:groupLots(all)}}
+
+function lotView(p){const o=lots.get(p.id);
+ if(o.state==='load')return'<p class="meta">正在找停車場…（第一次約需幾秒）</p>';
+ if(o.state==='fail')return`<p>${esc(o.msg)}</p>`;
+ if(!o.data.groups.length)return'<p>1 公里內沒有找到停車場。</p>';
+ return o.data.groups.map(([t,l])=>`<h4>${t}</h4>`+l.map(x=>{const d=x.km<1?Math.round(x.km*100)*10+' 公尺':x.km.toFixed(1)+' 公里';
+  return`<div class="lot"><div class="n"><b>${esc(x.name)}</b><span>${d}</span></div>
+  ${x.fee.text?`<div><span class="fee">${esc(x.fee.text)}</span>，共 ${x.cars} 格${x.left===0?'，<b class="full">目前已滿</b>':x.left!=null?'，剩 <b>'+x.left+'</b> 格':''}</div>`:''}
+  <div class="meta">${esc(x.addr)}</div>
+  ${x.pay?`<details><summary>完整費率與開放時間</summary>${esc(x.pay)}<br>時間：${/^00:00:00-(23:59:59|24:00:00)$/.test(x.hours)?'24 小時':esc(x.hours)}</details>`:''}
+  <a href="${esc('https://www.google.com/maps/dir/?api=1&travelmode=driving&destination='+(x.gid?encodeURIComponent(x.name)+'&destination_place_id='+encodeURIComponent(x.gid):x.lat+','+x.lng))}" target="_blank" rel="noopener">導航到停車場</a></div>`}).join('')).join('')
+  +`<p class="hint">距離為直線距離。資料來源：${esc(o.data.src)}</p>`}
+
+async function toggleLots(id){const p=pool.get(id),o=lots.get(id);if(!p)return;
+ if(o?.open){o.open=false;return draw()}
+ if(o?.state==='done'&&Date.now()-o.t<12e4){o.open=true;return draw()}
+ const n={open:true,state:'load'};lots.set(id,n);draw();
+ try{n.data=await findLots(p);n.state='done';n.t=Date.now()}catch(e){n.state='fail';n.msg=e.message||'停車資料暫時讀不到，請再試一次。'}
+ draw()}
+
 /* 4.0 以上先排，同組依評論數由多到少 */
 function rows(a,b){const min=+$('min').value,only=$('only').checked,now=Date.now();
  return(demo?DEMO:[...pool.values()]).filter(p=>p.km>a&&p.km<=b&&p.n>=min&&(!only||p.book)&&(!p.close||Date.parse(p.close)>now))
@@ -194,12 +284,12 @@ function card(p){
  const nav='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(p.name+' '+p.addr)+'&destination_place_id='+encodeURIComponent(p.id);
  return`<li><div class="score ${p.star>=TOP_STAR?'hi':''}"><b>${p.star.toFixed(1)}</b><small>星</small></div><div><h3>${esc(p.name)}</h3>
  <p class="meta">${p.n.toLocaleString()} 則評論，直線 ${p.km.toFixed(1)} 公里</p><p class="meta">${closing(p)}</p><p>${esc(p.addr)}</p>${p.book?'<span class="book">可訂位</span>':''}
- ${demo?'':`<div class="acts"><a href="${esc(nav)}" target="_blank" rel="noopener">導航</a>${https(p.map)?`<a href="${esc(p.map)}" target="_blank" rel="noopener">看評論</a>`:''}${p.tel?`<a href="tel:${esc(p.tel.replace(/[^\d+]/g,''))}">${p.book?'訂位 ':''}${esc(p.tel)}</a>`:''}${p.book&&https(p.web)?`<a href="${esc(p.web)}" target="_blank" rel="noopener">店家網站</a>`:''}</div>`}</div></li>`}
+ ${demo?'':`<div class="acts"><a href="${esc(nav)}" target="_blank" rel="noopener">導航</a><button class="pk" data-id="${esc(p.id)}" aria-expanded="${!!lots.get(p.id)?.open}">附近的停車場</button>${p.tel?`<a href="tel:${esc(p.tel.replace(/[^\d+]/g,''))}">${p.book?'訂位 ':''}${esc(p.tel)}</a>`:''}${p.book&&https(p.web)?`<a href="${esc(p.web)}" target="_blank" rel="noopener">店家網站</a>`:''}</div>`}</div>${lots.get(p.id)?.open?`<div class="lots">${lotView(p)}</div>`:''}</li>`}
 
 function draw(){
  const n=rows(0,NEAR),f=rows(NEAR,FAR),filtered=+$('min').value>0||$('only').checked;
  const none=`<p class="none">沒有符合條件的店家。${filtered?'可以把評論數改成「不限」，或取消「只看可訂位」。':'換個關鍵字試試。'}</p>`;
- $('near').innerHTML=nearState==='fail'?'':`<h2>10 公里內</h2><p class="sub">${demo?'示範資料，店家皆為虛構。設定金鑰後會換成真實店家':nearState==='load'?'正在找「'+esc(term)+'」…':'「'+esc(term)+'」營業中 '+n.length+' 家'+(at?'，'+at.toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',hour12:false})+' 查詢':'')}</p>`
+ $('near').innerHTML=nearState==='fail'?'':!demo&&nearState==='idle'?'<h2>可以開始找了</h2><p class="sub">金鑰已儲存在這裡，不用再輸入。按「找店」查詢真實店家。</p>':`<h2>10 公里內</h2><p class="sub">${demo?'示範資料，店家皆為虛構。設定金鑰後會換成真實店家':nearState==='load'?'正在找「'+esc(term)+'」…':'「'+esc(term)+'」營業中 '+n.length+' 家'+(at?'，'+at.toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',hour12:false})+' 查詢':'')}</p>`
   +(n.length?`<ul>${n.map(card).join('')}</ul>`:nearState==='load'?'':none);
  $('far').innerHTML=!demo&&nearState!=='done'?'':`<h2>10 到 20 公里</h2>`+(demo||farState==='done'?(f.length?`<ul>${f.map(card).join('')}</ul>`:none):`<button id="more" ${farState==='load'?'disabled':''}>${farState==='load'?'正在找更遠的店…':'顯示 20 公里內的店'}</button>`);
  $('src').textContent=demo?'':'店家資料來源：Google Maps'}
@@ -212,18 +302,19 @@ $('f').addEventListener('submit',e=>{e.preventDefault();search()});
 $('chips').addEventListener('click',e=>{if(e.target.tagName==='BUTTON'){$('q').value=e.target.textContent;search()}});
 $('again').addEventListener('click',search);
 $('far').addEventListener('click',e=>{if(e.target.id==='more')far()});
+for(const i of['near','far'])$(i).addEventListener('click',e=>{const b=e.target.closest('.pk');if(b)toggleLots(b.dataset.id)});
 for(const i of['min','only'])$(i).addEventListener('change',draw);
 $('set').addEventListener('click',()=>{$('panel').hidden=!$('panel').hidden;$('key').value=key});
 $('move').addEventListener('click',()=>{$('place').hidden=!$('place').hidden});
-$('save').addEventListener('click',()=>{key=$('key').value.trim();store.set('eat.key',key||null);if(key){$('panel').hidden=true;say('');if($('q').value.trim())search();else say('金鑰已儲存，輸入想吃的東西就能開始找。')}});
-$('clear').addEventListener('click',()=>{key='';$('key').value='';store.set('eat.key',null);say('已從這台裝置清除金鑰。')});
+$('save').addEventListener('click',()=>{key=$('key').value.trim();const kept=store.set('eat.key',key||null);if(key){if(demo){demo=false;draw()}$('panel').hidden=true;say(kept?'':'這個瀏覽器不能保存金鑰，關掉後要重新輸入。請關閉私密瀏覽，或改從主畫面圖示開啟。');if(!kept)return;if($('q').value.trim())search();else say('金鑰已儲存，輸入想吃的東西就能開始找。')}});
+$('clear').addEventListener('click',()=>{key='';$('key').value='';store.set('eat.key',null);if(nearState==='idle'){demo=true;draw()}say('已從這台裝置清除金鑰。')});
 $('usegps').addEventListener('click',async()=>{try{await gps();$('place').hidden=true;if(!demo)search()}catch(e){say(e.message)}});
 $('useaddr').addEventListener('click',async()=>{const a=$('addr').value.trim();if(!a)return;
  if(!key){$('panel').hidden=false;say('需要先設定金鑰才能查地址。');return}
  try{const j=await api({textQuery:a,pageSize:1},'places.location,places.displayName'),p=j.places?.[0];
   if(!p)return say('找不到這個地點，請輸入更完整的地址。');
   setPos({lat:p.location.latitude,lng:p.location.longitude,name:p.displayName?.text||a});$('place').hidden=true;say('');if($('q').value.trim())search()}catch(e){say(e.message)}});
-setInterval(()=>{if(nearState!=='load'&&!document.hidden)draw()},60000);
+setInterval(()=>{if(nearState!=='load'&&!document.hidden&&!document.querySelector('.lots details[open]'))draw()},60000);
 
 $('q').value='滷肉飯';where();chips();draw();
 if(!key)$('panel').hidden=true;
