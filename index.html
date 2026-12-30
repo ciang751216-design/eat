@@ -103,6 +103,7 @@ footer{color:var(--soft);font-size:14px;padding:20px 0 calc(32px + env(safe-area
 <main class="w">
  <p id="msg" role="status" aria-live="polite" hidden></p>
  <div id="bar">
+  <label>排序 <select id="sort"><option value="best">綜合評估</option><option value="near">距離近到遠</option></select></label>
   <label>評論數 <select id="min"><option value="0">不限</option><option value="100" selected>100 則以上</option><option value="500">500 則以上</option><option value="1000">1,000 則以上</option></select></label>
   <label><input id="only" type="checkbox"> 只看可訂位</label>
   <button id="again">重新整理</button>
@@ -288,10 +289,10 @@ async function toggleLots(id){const p=pool.get(id),o=lots.get(id);if(!p)return;
  try{n.data=await findLots(p);n.state='done';n.t=Date.now()}catch(e){n.state='fail';n.msg=e.message||'停車資料暫時讀不到，請再試一次。'}
  draw()}
 
-/* 4.0 以上先排，同組依評論數由多到少 */
+/* 綜合評估：4.0 以上先排，同組依評論數由多到少。距離：由近到遠，同距離再比評論數 */
 function rows(a,b){const min=+$('min').value,only=$('only').checked,now=Date.now();
  return(demo?DEMO:[...pool.values()]).filter(p=>p.km>a&&p.km<=b&&p.n>=min&&(!only||p.book)&&(!p.close||Date.parse(p.close)>now))
- .sort((x,y)=>(y.star>=TOP_STAR)-(x.star>=TOP_STAR)||y.n-x.n||y.star-x.star)}
+ .sort((x,y)=>$('sort').value==='near'?x.km-y.km||y.n-x.n:(y.star>=TOP_STAR)-(x.star>=TOP_STAR)||y.n-x.n||y.star-x.star)}
 
 const https=u=>/^https?:\/\//.test(u||'')?u:'';
 /* 45 分鐘內打烊：標籤加底色；15 分鐘內再提醒先打電話 */
@@ -328,6 +329,7 @@ $('again').addEventListener('click',search);
 $('far').addEventListener('click',e=>{if(e.target.id==='more')far()});
 for(const i of['near','far'])$(i).addEventListener('click',e=>{const b=e.target.closest('.pk');if(b)toggleLots(b.dataset.id)});
 for(const i of['min','only'])$(i).addEventListener('change',draw);
+$('sort').addEventListener('change',()=>{store.set('eat.sort',$('sort').value);draw()});
 $('set').addEventListener('click',()=>{$('panel').hidden=!$('panel').hidden;$('key').value=key;$('cap').value=cap();showUsed()});
 $('savecap').addEventListener('click',()=>{const v=Math.round(+$('cap').value);if($('cap').value===''||!(v>=0&&v<=1000))return say('上限請填 0 到 1000。');store.set('eat.cap',String(v));showUsed();say('已把這台裝置的每月上限設為 '+v+' 次。')});
 $('move').addEventListener('click',()=>{$('place').hidden=!$('place').hidden});
@@ -342,6 +344,7 @@ $('useaddr').addEventListener('click',async()=>{const a=$('addr').value.trim();i
 setInterval(()=>{if(nearState!=='load'&&!document.hidden&&!document.querySelector('.lots details[open]'))draw()},60000);
 
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&nearState!=='load')draw()});
+if(store.get('eat.sort')==='near')$('sort').value='near';
 $('q').value='滷肉飯';where();chips();draw();
 if(!key)$('panel').hidden=true;
 }
