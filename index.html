@@ -118,7 +118,7 @@ footer{color:var(--soft);font-size:14px;padding:20px 0 calc(32px + env(safe-area
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v);return localStorage.getItem(k)===(v??null)}catch{return false}}};
-const NEAR=10,FAR=20,MIN_STAR=3.5,TOP_STAR=4;
+const CLOSE=2,NEAR=10,FAR=20,MIN_STAR=3.5,TOP_STAR=4;
 const FIELDS=['id','displayName','formattedAddress','location','rating','userRatingCount','currentOpeningHours','reservable','nationalPhoneNumber','websiteUri','googleMapsUri','types'].map(x=>'places.'+x).join()+',nextPageToken';
 const FOOD=/restaurant|food|cafe|coffee|bakery|meal_|dessert|tea_house|ice_cream|juice|deli|diner|confectionery|(^|_)(bar|pub)$/;
 
@@ -170,7 +170,8 @@ async function pages(area,max,me){let token,i=0;
  const body={textQuery:term,openNow:true,minRating:MIN_STAR,pageSize:20,locationRestriction:area};
  do{const j=await api(token?{...body,pageToken:token}:body,FIELDS);
   if(me!==run)return;
-  add(j.places);draw();token=j.nextPageToken}while(token&&++i<max)}
+  add(j.places);draw();token=j.nextPageToken;i++}while(token&&i<max);
+ return i}
 
 function gps(){return new Promise((ok,no)=>{
  if(!navigator.geolocation)return no(Error('這個瀏覽器無法定位，請按「換位置」輸入地址。'));
@@ -188,7 +189,10 @@ async function search(){
  $('q').blur();
  try{if(!pos||pos.gps)await gps();
   if(me!==run)return;
-  await pages(rect(-NEAR,-NEAR,NEAR,NEAR),3,me);
+  /* Google 每次搜尋最多給 60 家，範圍大時會漏掉身邊的店，所以先單獨查 2 公里內；兩段合計最多 4 次查詢 */
+  const used=await pages(rect(-CLOSE,-CLOSE,CLOSE,CLOSE),2,me);
+  if(me!==run)return;
+  await pages(rect(-NEAR,-NEAR,NEAR,NEAR),4-used,me);
   if(me!==run)return;
   nearState='done';at=new Date();remember(t);draw();
   {const n=usage().n,c=cap();if(n>=c*.8)say(`提醒：這台裝置本月已用 ${n} 次，上限 ${c} 次。`)}
